@@ -1,12 +1,5 @@
 <?php
 require __DIR__ . '/api/auth/verifica_login.php';
-$db = banco();
-$usuario = $db->execute_query('SELECT nome FROM usuarios WHERE id_user = ?', [$_SESSION['usuario']])->fetch_assoc();
-if (!$usuario) {
-    $_SESSION = [];
-    header('Location: ' . BASE_URL . '/index.php');
-    exit;
-}
 
 $nomesMeses = [
     'janeiro', 'fevereiro', 'março',
@@ -20,32 +13,23 @@ $mesAtual = new DateTimeImmutable('first day of this month');
 $titulo = 'Visão geral';
 $scripts = ['dashboard.js'];
 require __DIR__ . '/includes/topo.php';
-
 ?>
-
-
-  <p class="aviso" role="status" data-aviso hidden></p>
 
     <section class="dash-titulo" aria-labelledby="titulo-pagina">
       <div>
-        <p class="saudacao">Olá, <?= htmlspecialchars($usuario['nome'], ENT_QUOTES, 'UTF-8') ?>.</p>
+        <p class="saudacao">Olá, <?= $nome ?>.</p>
         <h1 id="titulo-pagina">Suas finanças, com clareza.</h1>
         <p>Acompanhe o que entra, o que sai e o que fica.</p>
       </div>
       <div class="periodo">
         <label for="periodo">Período</label>
-
         <select id="periodo" name="periodo">
-
           <?php for ($i = 0; $i < 12; $i++):
               $mes = $mesAtual->modify("-$i month"); ?>
-              <option value="<?= $mes->format('Y-m') ?>">
-                <?= ucfirst( $nomesMeses[(int) $mes->format('n') - 1]) ?>
-                de <?= $mes->format('Y') ?>
-              </option>
+            <option value="<?= $mes->format('Y-m') ?>"><?= ucfirst($nomesMeses[(int) $mes->format('n') - 1]) ?> de <?= $mes->format('Y') ?></option>
           <?php endfor; ?>
+          <option value="todos">Todos os períodos</option>
         </select>
-
       </div>
     </section>
 
@@ -71,20 +55,21 @@ require __DIR__ . '/includes/topo.php';
 
     <div class="dash-grade">
       <section class="dash-painel movimentacoes" id="movimentacoes" aria-labelledby="titulo-movimentacoes">
-
         <div class="painel-topo">
-  <div>
-    <h2 id="titulo-movimentacoes">Movimentações</h2>
-    <p>Os registros do seu mês.</p>
-    </div>
-      <div class="painel-acoes">
-        <span class="contagem" data-contagem>0 registros</span>
-        <a class="dash-botao-adicionar" href="<?= BASE_URL ?>/transacao.php">
-          <i class="bi bi-plus-lg" aria-hidden="true"></i>
-         Adicionar
-        </a>
-      </div>
-  </div>
+          <div>
+            <h2 id="titulo-movimentacoes">Movimentações</h2>
+            <p>Os registros do seu mês.</p>
+          </div>
+          <div class="painel-topo-acoes">
+            <span class="contagem" data-contagem>0 registros</span>
+            <button class="dash-botao-adicionar" type="button" data-nova-transacao>
+              <i class="bi bi-plus-lg" aria-hidden="true"></i>
+              Nova transação
+            </button>
+          </div>
+        </div>
+
+        <p class="dash-feedback" role="status" aria-live="polite" data-feedback hidden></p>
 
         <div class="filtros-movimentacoes">
           <div>
@@ -101,10 +86,9 @@ require __DIR__ . '/includes/topo.php';
           </div>
         </div>
 
-        <div class="tabela-container" hidden>
+        <div class="tabela-container" data-tabela hidden>
           <table>
             <caption class="sr-only">Movimentações no período selecionado</caption>
-
             <thead>
               <tr>
                 <th scope="col">Descrição</th>
@@ -113,31 +97,30 @@ require __DIR__ . '/includes/topo.php';
                 <th scope="col">Ações</th>
               </tr>
             </thead>
-
             <tbody data-transacoes></tbody>
           </table>
         </div>
-        <p class="dash-vazio" data-sem-resultado hidden>
-          Nenhuma movimentação encontrada com esse filtro.
-        </p>
+
         <div class="dash-vazio-estado" data-vazio>
           <img src="assets/ilustracao-vazio.svg" alt="" width="160" height="134" aria-hidden="true">
-          <h3>Você ainda não tem nenhuma transação</h3>
-          <p>Adicione sua primeira receita ou despesa para começar a acompanhar seu mês.</p>
+          <h3 data-vazio-titulo>Você ainda não tem nenhuma transação</h3>
+          <p data-vazio-texto>Adicione sua primeira receita ou despesa para começar a acompanhar seu mês.</p>
+          <button class="dash-botao-adicionar" type="button" data-nova-transacao data-botao-vazio>
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            Adicionar transação
+          </button>
         </div>
 
         <p class="resultado-busca sr-only" role="status" data-resultado></p>
       </section>
 
       <aside class="dash-painel categorias" aria-labelledby="titulo-categorias">
-
         <div class="painel-topo">
           <div>
             <h2 id="titulo-categorias">Para onde foi?</h2>
             <p>Despesas por categoria.</p>
           </div>
         </div>
-
         <div class="lista-categorias" data-categorias>
           <p class="dash-vazio">Nenhuma despesa neste período.</p>
         </div>
@@ -148,21 +131,75 @@ require __DIR__ . '/includes/topo.php';
       </aside>
     </div>
 
-    <dialog class="janela" id="janela-excluir">
-      <h2>Excluir transação?</h2>
-      <p>
-        Você vai apagar
-        <strong data-excluir-descricao></strong>.
-        Essa ação não pode ser desfeita.
-      </p>
-      <div class="janela-botoes">
-        <button type="button" data-cancelar>
-            Cancelar
+    <dialog class="dash-modal" id="modal-transacao" aria-labelledby="modal-titulo">
+      <div class="modal-cabecalho">
+        <h2 id="modal-titulo">Nova transação</h2>
+        <button class="modal-fechar" type="button" aria-label="Fechar janela" data-fechar-modal>
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
         </button>
-        <button type="button" data-confirmar-exclusao>
-            Excluir
+      </div>
+
+      <form id="form-transacao" method="post">
+        <input type="hidden" id="transacao-id" name="id">
+
+        <div class="campo">
+          <label for="transacao-descricao">Descrição</label>
+          <input type="text" id="transacao-descricao" name="descricao" placeholder="Ex.: Salário, Mercado, Aluguel" maxlength="100" required>
+        </div>
+
+        <div class="modal-linha">
+          <div class="campo">
+            <label for="transacao-tipo">Tipo</label>
+            <select id="transacao-tipo" required>
+              <option value="despesa">Despesa</option>
+              <option value="receita">Receita</option>
+            </select>
+          </div>
+
+          <div class="campo">
+            <label for="transacao-categoria">Categoria</label>
+            <select id="transacao-categoria" name="categoria" required>
+              <option value="">Selecione</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-linha">
+          <div class="campo">
+            <label for="transacao-valor">Valor (R$)</label>
+            <input type="number" id="transacao-valor" name="valor" placeholder="0,00" min="0.01" max="99999999.99" step="0.01" required>
+          </div>
+
+          <div class="campo">
+            <label for="transacao-data">Data</label>
+            <input type="date" id="transacao-data" name="data" required>
+          </div>
+        </div>
+
+        <p class="mensagem" role="alert" data-estado="erro" data-erro-modal></p>
+
+        <div class="modal-acoes">
+          <button class="botao-secundario" type="button" data-fechar-modal>Cancelar</button>
+          <button class="botao-primario" type="submit" data-salvar-transacao>Salvar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dash-modal modal-pequeno" id="modal-excluir" aria-labelledby="modal-excluir-titulo">
+      <div class="modal-cabecalho">
+        <h2 id="modal-excluir-titulo">Excluir transação</h2>
+        <button class="modal-fechar" type="button" aria-label="Fechar janela" data-fechar-excluir>
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
         </button>
+      </div>
+
+      <p class="modal-texto">Tem certeza que deseja excluir <strong data-excluir-nome></strong>?</p>
+      <p class="mensagem" role="alert" data-estado="erro" data-erro-excluir></p>
+
+      <div class="modal-acoes">
+        <button class="botao-secundario" type="button" data-fechar-excluir>Cancelar</button>
+        <button class="botao-perigo" type="button" data-confirmar-excluir>Excluir</button>
       </div>
     </dialog>
 
-    <?php require __DIR__ . '/includes/rodape.php'; ?>
+<?php require __DIR__ . '/includes/rodape.php'; ?>
