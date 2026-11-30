@@ -18,4 +18,6 @@ if (!$usuario || !password_verify($senha, $usuario['senha'])) {
 session_regenerate_id(true);
 $_SESSION['usuario'] = (int) $usuario['id_user'];
 
-responder(['redirecionar' => '/dashboard.php']);
+responder([
+    'redirecionar' => BASE_URL . '/dashboard.php'
+]);

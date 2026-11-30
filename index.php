@@ -1,3 +1,12 @@
+<?php
+require_once __DIR__ . '/api/auth/base.php';
+
+if (!empty($_SESSION['usuario'])) {
+    header('Location: ' . BASE_URL . '/dashboard.php');
+    exit;
+}
+?>
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>

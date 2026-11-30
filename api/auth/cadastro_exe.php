@@ -32,4 +32,9 @@ try {
     responder(['erro' => 'Não foi possível concluir o cadastro.'], 500);
 }
 
-responder(['redirecionar' => '/index.php?cadastro=sucesso'], 201);
+session_regenerate_id(true);
+$_SESSION['usuario'] = (int) $db->insert_id;
+
+responder([
+    'redirecionar' => BASE_URL . '/dashboard.php'
+], 201);
